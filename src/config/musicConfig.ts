@@ -1,4 +1,5 @@
 import type { MusicPlayerConfig } from "../types/musicConfig";
+import { DEFAULT_GDSTUDIO_API } from "../utils/gdstudio-music";
 
 // 音乐播放器配置
 export const musicPlayerConfig: MusicPlayerConfig = {
@@ -10,8 +11,8 @@ export const musicPlayerConfig: MusicPlayerConfig = {
 	// 是否在导航栏显示音乐播放器入口
 	showInNavbar: true,
 
-	// 使用方式："meting" 使用 Meting API，"local" 使用本地音乐列表
-	mode: "meting",
+	// 使用方式："meting" 使用 Meting API，"gdstudio" 使用 GD Studio API，"local" 使用本地音乐列表
+	mode: "gdstudio",
 
 	// 默认音量 (0-1)
 	volume: 0.7,
@@ -40,6 +41,21 @@ export const musicPlayerConfig: MusicPlayerConfig = {
 			"https://api.injahow.cn/meting/?server=:server&type=:type&id=:id",
 			"https://api.moeyao.cn/meting/?server=:server&type=:type&id=:id",
 		],
+	},
+
+	// GD Studio API 配置
+	gdstudio: {
+		api: DEFAULT_GDSTUDIO_API,
+		// 音乐源：netease（默认）、tencent、kuwo、tidal、qobuz、joox、bilibili、apple、ytmusic、spotify
+		source: "netease",
+		// 搜索关键词。GD Studio API 不支持直接读取 Meting 歌单 ID，需要用关键词搜索曲目。
+		query: "HOYO-MiX",
+		// 搜索结果数量。GD Studio 当前限制 5 分钟不超过 50 次请求，数量不宜过大。
+		count: 10,
+		pages: 1,
+		// 音质：128、192、320、740、999
+		br: 999,
+		picSize: 500,
 	},
 
 	// 本地音乐配置（当 mode 为 'local' 时使用）

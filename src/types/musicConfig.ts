@@ -1,7 +1,9 @@
+import type { GdStudioMusicConfig } from "../utils/gdstudio-music";
+
 // 音乐播放器配置
 export type MusicPlayerConfig = {
 	// 使用方式：'meting' 或 'local'
-	mode?: "meting" | "local"; // "meting" 使用 Meting API，"local" 使用本地音乐列表
+	mode?: "meting" | "gdstudio" | "local"; // "meting" 使用 Meting API，"gdstudio" 使用 GD Studio API，"local" 使用本地音乐列表
 
 	// 默认音量 (0-1)
 	volume?: number;
@@ -35,6 +37,9 @@ export type MusicPlayerConfig = {
 		// 备用 API 配置（当主 API 失败时使用）
 		fallbackApis?: string[];
 	};
+
+	// GD Studio API 配置
+	gdstudio?: GdStudioMusicConfig;
 
 	// 本地音乐配置（当 mode 为 'local' 时使用）
 	local?: {

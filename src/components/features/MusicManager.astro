@@ -2,35 +2,41 @@
 import { musicPlayerConfig } from "@/config/musicConfig";
 import I18nKey from "@/i18n/i18nKey";
 import { i18n } from "@/i18n/translation";
+import { resolveGdStudioConfig } from "@/utils/gdstudio-music";
 import { url } from "@/utils/url-utils";
 
 const config = musicPlayerConfig;
 
-const localPlaylist =
-	config.mode === "local" && config.local?.playlist
-		? config.local.playlist.map((song) => {
-				const isFullUrl = (path: string) => /^https?:\/\//.test(path);
-				return {
-					name: song.name,
-					artist: song.artist,
-					url: isFullUrl(song.url) ? song.url : url(song.url),
-					pic: song.cover
-						? isFullUrl(song.cover)
-							? song.cover
-							: url(song.cover)
-						: undefined,
-					lrc: song.lrc
-						? isFullUrl(song.lrc)
-							? song.lrc
-							: url(song.lrc)
-						: undefined,
-				};
-			})
-		: [];
+const localPlaylist = config.local?.playlist
+	? config.local.playlist.map((song) => {
+			const isFullUrl = (path: string) => /^https?:\/\//.test(path);
+			return {
+				name: song.name,
+				artist: song.artist,
+				url: isFullUrl(song.url) ? song.url : url(song.url),
+				pic: song.cover
+					? isFullUrl(song.cover)
+						? song.cover
+						: url(song.cover)
+					: undefined,
+				lrc: song.lrc
+					? isFullUrl(song.lrc)
+						? song.lrc
+						: url(song.lrc)
+					: undefined,
+			};
+		})
+	: [];
+
+const gdStudioConfig =
+	config.mode === "gdstudio" && config.gdstudio
+		? resolveGdStudioConfig(config.gdstudio)
+		: undefined;
 
 const managerConfigStr = JSON.stringify({
 	mode: config.mode,
 	meting: config.meting,
+	gdstudio: gdStudioConfig,
 	localPlaylist: localPlaylist,
 	volume: config.volume ?? 0.7,
 	playMode: config.playMode ?? "list",
@@ -128,6 +134,38 @@ const managerConfigStr = JSON.stringify({
         window.dispatchEvent(new CustomEvent(name, { detail: detail || {} }));
     }
 
+    function buildGdStudioUrl(api, params) {
+        var endpoint = new URL(api, window.location.href);
+        Object.keys(params).forEach(function (key) {
+            var value = params[key];
+            if (value === undefined || value === null || value === '') return;
+            endpoint.searchParams.set(key, String(value));
+        });
+        return endpoint.toString();
+    }
+
+    function normalizeGdStudioSearchItem(item, fallbackSource) {
+        var id = item && item.id !== undefined ? String(item.id) : '';
+        var artist = Array.isArray(item && item.artist)
+            ? item.artist.join(' / ')
+            : (item && item.artist) || 'Unknown';
+
+        return {
+            id: id,
+            name: (item && item.name) || 'Unknown',
+            artist: artist,
+            picId: item && item.pic_id !== undefined ? String(item.pic_id) : id,
+            lyricId: item && item.lyric_id !== undefined ? String(item.lyric_id) : id,
+            source: (item && item.source) || fallbackSource || 'netease'
+        };
+    }
+
+    async function fetchJson(url) {
+        var res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+    }
+
     // ── Meting fetch ─────────────────────────────────────────
     async function fetchMetingData() {
         if (!config.meting) return;
@@ -166,6 +204,82 @@ const managerConfigStr = JSON.stringify({
             }
         }
         throw new Error('All Meting APIs failed');
+    }
+
+    // ── GD Studio fetch ──────────────────────────────────────
+    async function fetchGdStudioData() {
+        if (!config.gdstudio) return;
+        var m = config.gdstudio;
+        var searchUrl = buildGdStudioUrl(m.api, {
+            types: 'search',
+            source: m.source,
+            name: m.query,
+            count: m.count,
+            pages: m.pages
+        });
+
+        var searchData = await fetchJson(searchUrl);
+        if (!Array.isArray(searchData) || searchData.length === 0) {
+            state.playlist = config.localPlaylist || [];
+            return;
+        }
+
+        var playlist = await Promise.all(searchData.map(async function (item) {
+            var meta = normalizeGdStudioSearchItem(item, m.source);
+            if (!meta.id) return null;
+
+            var urlData = await fetchJson(buildGdStudioUrl(m.api, {
+                types: 'url',
+                source: meta.source,
+                id: meta.id,
+                br: m.br
+            })).catch(function (e) {
+                console.warn('GD Studio url fetch failed for ' + meta.id, e);
+                return null;
+            });
+
+            if (!urlData || !urlData.url) return null;
+
+            var picPromise = meta.picId
+                ? fetchJson(buildGdStudioUrl(m.api, {
+                    types: 'pic',
+                    source: meta.source,
+                    id: meta.picId,
+                    size: m.picSize
+                })).catch(function () { return null; })
+                : Promise.resolve(null);
+
+            var lyricPromise = meta.lyricId
+                ? fetchJson(buildGdStudioUrl(m.api, {
+                    types: 'lyric',
+                    source: meta.source,
+                    id: meta.lyricId
+                })).catch(function () { return null; })
+                : Promise.resolve(null);
+
+            var details = await Promise.all([picPromise, lyricPromise]);
+            var picData = details[0];
+            var lyricData = details[1];
+            var lrc = '';
+
+            if (lyricData) {
+                lrc = lyricData.lyric || '';
+                if (lyricData.tlyric) lrc += (lrc ? '\n' : '') + lyricData.tlyric;
+            }
+
+            return {
+                name: meta.name,
+                artist: meta.artist,
+                url: urlData.url,
+                pic: picData && picData.url ? picData.url : '',
+                lrc: lrc
+            };
+        }));
+
+        state.playlist = playlist.filter(Boolean);
+        if (state.playlist.length === 0) {
+            state.playlist = config.localPlaylist || [];
+        }
     }
 
     // ── Lyrics ───────────────────────────────────────────────
@@ -357,6 +471,8 @@ const managerConfigStr = JSON.stringify({
         try {
             if (config.mode === 'meting' && config.meting) {
                 await fetchMetingData();
+            } else if (config.mode === 'gdstudio' && config.gdstudio) {
+                await fetchGdStudioData();
             } else if (config.mode === 'local') {
                 state.playlist = config.localPlaylist || [];
             }
