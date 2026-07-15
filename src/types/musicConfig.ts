@@ -44,6 +44,8 @@ export type MusicPlayerConfig = {
 	// 本地音乐配置（当 mode 为 'local' 时使用）
 	local?: {
 		playlist?: Array<{
+			id?: string; // 歌曲 ID（用于外部 API 解析）
+			source?: string; // 音乐源
 			name: string; // 歌曲名称
 			artist: string; // 艺术家
 			url: string; // 音乐文件路径（相对于 public 目录）

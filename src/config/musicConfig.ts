@@ -11,8 +11,8 @@ export const musicPlayerConfig: MusicPlayerConfig = {
 	// 是否在导航栏显示音乐播放器入口
 	showInNavbar: true,
 
-	// 使用方式："meting" 使用 Meting API，"gdstudio" 使用 GD Studio API，"local" 使用本地音乐列表
-	mode: "gdstudio",
+	// 使用方式："meting" 使用 Meting API，"gdstudio" 使用 GD Studio API 搜索，"local" 使用本地音乐列表
+	mode: "meting",
 
 	// 默认音量 (0-1)
 	volume: 0.7,
@@ -48,9 +48,13 @@ export const musicPlayerConfig: MusicPlayerConfig = {
 		api: DEFAULT_GDSTUDIO_API,
 		// 音乐源：netease（默认）、tencent、kuwo、tidal、qobuz、joox、bilibili、apple、ytmusic、spotify
 		source: "netease",
-		// 搜索关键词。GD Studio API 不支持直接读取 Meting 歌单 ID，需要用关键词搜索曲目。
-		query: "HOYO-MiX",
-		// 搜索结果数量。GD Studio 当前限制 5 分钟不超过 50 次请求，数量不宜过大。
+		// 播放时用 GD Studio 根据歌曲 ID 解析完整播放链接，避免 Meting/网易云返回试听片段。
+		resolveOnPlay: true,
+		// GD Studio 无法解析时跳过当前歌曲；设为 false 时会回退到 Meting 原始播放地址。
+		skipOnFail: true,
+		// GD Studio 播放链接缓存时间（秒）。链接通常有时效，不宜缓存过久。
+		cacheTtlSeconds: 3600,
+		// 搜索模式保留配置，只有 mode 为 "gdstudio" 时使用。
 		count: 10,
 		pages: 1,
 		// 音质：128、192、320、740、999

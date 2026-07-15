@@ -10,10 +10,14 @@ const config = musicPlayerConfig;
 const localPlaylist = config.local?.playlist
 	? config.local.playlist.map((song) => {
 			const isFullUrl = (path: string) => /^https?:\/\//.test(path);
+			const resolvedUrl = isFullUrl(song.url) ? song.url : url(song.url);
 			return {
+				id: song.id,
+				source: song.source,
 				name: song.name,
 				artist: song.artist,
-				url: isFullUrl(song.url) ? song.url : url(song.url),
+				url: resolvedUrl,
+				originalUrl: resolvedUrl,
 				pic: song.cover
 					? isFullUrl(song.cover)
 						? song.cover
@@ -28,10 +32,9 @@ const localPlaylist = config.local?.playlist
 		})
 	: [];
 
-const gdStudioConfig =
-	config.mode === "gdstudio" && config.gdstudio
-		? resolveGdStudioConfig(config.gdstudio)
-		: undefined;
+const gdStudioConfig = config.gdstudio
+	? resolveGdStudioConfig(config.gdstudio)
+	: undefined;
 
 const managerConfigStr = JSON.stringify({
 	mode: config.mode,
@@ -144,6 +147,74 @@ const managerConfigStr = JSON.stringify({
         return endpoint.toString();
     }
 
+    function getGdStudioCacheKey(track) {
+        if (!track || !track.id) return '';
+        return 'music-player-gdstudio-url:' + (track.source || (config.gdstudio && config.gdstudio.source) || 'netease') + ':' + track.id;
+    }
+
+    function readCachedPlayableUrl(track) {
+        if (!config.gdstudio || !config.gdstudio.cacheTtlSeconds) return '';
+        var key = getGdStudioCacheKey(track);
+        if (!key) return '';
+
+        try {
+            var raw = localStorage.getItem(key);
+            if (!raw) return '';
+            var cached = JSON.parse(raw);
+            if (!cached || !cached.url || !cached.expiresAt) return '';
+            if (Date.now() >= cached.expiresAt) {
+                localStorage.removeItem(key);
+                return '';
+            }
+            return cached.url;
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function writeCachedPlayableUrl(track, playableUrl) {
+        if (!config.gdstudio || !config.gdstudio.cacheTtlSeconds) return;
+        var key = getGdStudioCacheKey(track);
+        if (!key || !playableUrl) return;
+
+        try {
+            localStorage.setItem(key, JSON.stringify({
+                url: playableUrl,
+                expiresAt: Date.now() + config.gdstudio.cacheTtlSeconds * 1000
+            }));
+        } catch (e) {
+            // Ignore quota and private-mode storage failures.
+        }
+    }
+
+    async function resolvePlayableUrl(track) {
+        if (!track) return '';
+        if (!config.gdstudio || !config.gdstudio.resolveOnPlay) {
+            return track.url;
+        }
+        if (!track.id) {
+            if (track.source && config.gdstudio.skipOnFail) {
+                throw new Error('Missing track id for ' + track.source + ' song');
+            }
+            return track ? track.url : '';
+        }
+
+        var cachedUrl = readCachedPlayableUrl(track);
+        if (cachedUrl) return cachedUrl;
+
+        var source = track.source || config.gdstudio.source || 'netease';
+        var urlData = await fetchJson(buildGdStudioUrl(config.gdstudio.api, {
+            types: 'url',
+            source: source,
+            id: track.id,
+            br: config.gdstudio.br
+        }));
+
+        if (!urlData || !urlData.url) throw new Error('GD Studio returned no url for ' + source + ':' + track.id);
+        writeCachedPlayableUrl(track, urlData.url);
+        return urlData.url;
+    }
+
     function normalizeGdStudioSearchItem(item, fallbackSource) {
         var id = item && item.id !== undefined ? String(item.id) : '';
         var artist = Array.isArray(item && item.artist)
@@ -189,10 +260,14 @@ const managerConfigStr = JSON.stringify({
 
                 if (Array.isArray(data) && data.length > 0) {
                     state.playlist = data.map(function (item) {
+                        var source = item.source || m.server || 'netease';
                         return {
+                            id: item.id || item.songid || item.song_id || item.netease_id || '',
+                            source: source,
                             name: item.title || item.name || 'Unknown',
                             artist: item.author || item.artist || 'Unknown',
                             url: item.url,
+                            originalUrl: item.url,
                             pic: item.pic || item.cover || '',
                             lrc: item.lrc
                         };
@@ -268,9 +343,12 @@ const managerConfigStr = JSON.stringify({
             }
 
             return {
+                id: meta.id,
+                source: meta.source,
                 name: meta.name,
                 artist: meta.artist,
                 url: urlData.url,
+                originalUrl: urlData.url,
                 pic: picData && picData.url ? picData.url : '',
                 lrc: lrc
             };
@@ -315,13 +393,42 @@ const managerConfigStr = JSON.stringify({
     }
 
     // ── Track loading ────────────────────────────────────────
-    function loadTrack(index, autoPlay) {
+    async function loadTrack(index, autoPlay, skipCount) {
         if (index < 0 || index >= state.playlist.length) return;
         state.currentIndex = index;
         var track = state.playlist[index];
         var ver = ++loadVersion;
+        var attempts = skipCount || 0;
 
-        audio.src = track.url;
+        try {
+            audio.src = await resolvePlayableUrl(track);
+            if (ver !== loadVersion) return;
+        } catch (e) {
+            if (ver !== loadVersion) return;
+            console.warn('GD Studio playable url resolve failed:', e);
+            if (config.gdstudio && config.gdstudio.skipOnFail) {
+                if (attempts < state.playlist.length - 1) {
+                    var nextIndex = state.playMode === 2
+                        ? Math.floor(Math.random() * state.playlist.length)
+                        : (index + 1) % state.playlist.length;
+                    if (nextIndex === index) nextIndex = (index + 1) % state.playlist.length;
+                    loadTrack(nextIndex, autoPlay, attempts + 1);
+                    return;
+                }
+
+                state.error = 'No playable music url';
+                emit('fm:error', { message: state.error });
+                return;
+            }
+
+            if (track.originalUrl || track.url) {
+                audio.src = track.originalUrl || track.url;
+            } else {
+                state.error = 'No playable music url';
+                emit('fm:error', { message: state.error });
+                return;
+            }
+        }
 
         loadLyrics(track);
 

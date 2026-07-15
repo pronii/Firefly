@@ -3,14 +3,21 @@ export const DEFAULT_GDSTUDIO_API = "https://music-api.gdstudio.xyz/api.php";
 export type GdStudioMusicConfig = {
 	api?: string;
 	source?: string;
-	query: string;
+	query?: string;
 	count?: number;
 	pages?: number;
 	br?: 128 | 192 | 320 | 740 | 999;
 	picSize?: 300 | 500;
+	resolveOnPlay?: boolean;
+	skipOnFail?: boolean;
+	cacheTtlSeconds?: number;
 };
 
-export type ResolvedGdStudioMusicConfig = Required<GdStudioMusicConfig>;
+export type ResolvedGdStudioMusicConfig = Required<
+	Omit<GdStudioMusicConfig, "query">
+> & {
+	query?: string;
+};
 
 export type GdStudioSearchItem = {
 	id?: string | number;
@@ -31,6 +38,11 @@ export type GdStudioPlaylistMeta = {
 };
 
 type ApiParams = Record<string, string | number | undefined>;
+
+export type GdStudioResolvableTrack = {
+	id?: string | number;
+	source?: string;
+};
 
 export function buildGdStudioApiUrl(api: string, params: ApiParams): string {
 	const url = new URL(api);
@@ -72,5 +84,24 @@ export function resolveGdStudioConfig(
 		pages: config.pages ?? 1,
 		br: config.br ?? 999,
 		picSize: config.picSize ?? 500,
+		resolveOnPlay: config.resolveOnPlay ?? true,
+		skipOnFail: config.skipOnFail ?? true,
+		cacheTtlSeconds: config.cacheTtlSeconds ?? 3600,
 	};
+}
+
+export function buildGdStudioTrackUrl(
+	config: ResolvedGdStudioMusicConfig,
+	track: GdStudioResolvableTrack,
+): string {
+	return buildGdStudioApiUrl(config.api, {
+		types: "url",
+		source: track.source || config.source,
+		id: track.id,
+		br: config.br,
+	});
+}
+
+export function getGdStudioCacheKey(track: GdStudioResolvableTrack): string {
+	return `${track.source || "netease"}:${track.id || ""}`;
 }
