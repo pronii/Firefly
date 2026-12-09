@@ -3,6 +3,7 @@ title: IPv6 前缀变了，DDNS 还在报旧地址
 published: 2026-12-09
 description: 机器明明活着，域名却解析到一个连不上的地址。问题出在选址脚本挑中了 deprecated 的旧 IPv6。
 category: 技术
+image: ./images/ipv6-ddns-deprecated.png
 draft: false
 comment: true
 tags:
@@ -18,6 +19,10 @@ tags:
 问题出在选址逻辑。脚本原来是这么取地址的：列出所有 global IPv6，取第一个。前缀变更后，旧地址不会立刻消失，而是被标记为 deprecated，在一段时间内和新地址共存。`ip -6 addr` 的输出里，旧地址排在前面，脚本就把 deprecated 的旧地址报了上去。DDNS 记录一直在更新，更新的却是个已经失效的地址，看起来一切正常。
 
 修法是选址时跳过 deprecated 地址：
+
+![DDNS 选中 deprecated 旧地址的过程与修法](./images/ipv6-ddns-deprecated.png)
+
+*DDNS 选中 deprecated 旧地址的过程与修法。*
 
 ```bash
 ip -6 addr show scope global | grep inet6 | grep -v deprecated

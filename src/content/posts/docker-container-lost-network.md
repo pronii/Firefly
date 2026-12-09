@@ -3,6 +3,7 @@ title: Docker 容器丢了网络端点，重启修不好
 published: 2026-12-08
 description: 容器在跑、服务在容器内监听，但宿主机端口不通。进容器一看，只有 lo 网卡。
 category: 技术
+image: ./images/docker-container-lost-network.png
 draft: false
 comment: true
 tags:
@@ -23,6 +24,10 @@ docker exec <容器名> ip addr
 先试了常规手段：`docker restart`，没用；stop 之后再 start，还是没用，daemon 甚至直接报这个容器没有连到它该连的网络。重启只是把进程拉起来，不会重建网络端点。
 
 正确修法是用原来的 compose 文件强制重建容器：
+
+![容器丢网络端点的症状与修法](./images/docker-container-lost-network.png)
+
+*容器丢网络端点的症状与修法。*
 
 ```bash
 cd /path/to/compose-dir

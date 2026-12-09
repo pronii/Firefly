@@ -3,6 +3,7 @@ title: nginx 反代外部域名，启动时解析失败就全站起不来
 published: 2026-12-07
 description: proxy_pass 写死域名时，nginx 启动要先解析它；解析撞上 DNS 空窗，整个 nginx 拒绝启动。
 category: 技术
+image: ./images/nginx-proxy-pass-dns.png
 draft: false
 comment: true
 tags:
@@ -26,6 +27,10 @@ location / {
 这不是偶然，是确定性竞态：只要重启时序凑巧，就会复现。
 
 修法是把上游改成变量形式，让解析推迟到请求时再做：
+
+![写死域名与变量形式的解析时机对比](./images/nginx-proxy-pass-dns.png)
+
+*写死域名与变量形式的解析时机对比。*
 
 ```nginx
 resolver 1.1.1.1 8.8.8.8 valid=300s;
