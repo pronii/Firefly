@@ -37,5 +37,9 @@
   "src:content/posts/images/nginx-proxy-pass-dns.png": "ededeff4f7f8f8f9fa",
   "src:content/posts/images/moviepilot-fake-library.png": "e9e6e8f5f3f5fafafb",
   "src:content/posts/images/ipv6-ddns-deprecated.png": "eae8eaf5f5f6faf9fa",
-  "src:content/posts/images/docker-container-lost-network.png": "ebe9ebf6f5f7f9f9fa"
+  "src:content/posts/images/docker-container-lost-network.png": "ebe9ebf6f5f7f9f9fa",
+  "src:content/posts/images/torrent-delete-task-only.png": "e9e9edf4f3f4fbfafb",
+  "src:content/posts/images/smartctl-grep-failed.png": "eaeaedf6f5f6fbfbfb",
+  "src:content/posts/images/rclone-duplicate-folders.png": "e8e8ebf4f3f4fbfafc",
+  "src:content/posts/images/docker-btrfs-acl-mode000.png": "e8e9ecf4f3f4fbfafb"
 }
