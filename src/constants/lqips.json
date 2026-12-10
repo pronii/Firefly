@@ -42,5 +42,6 @@
   "src:content/posts/images/smartctl-grep-failed.png": "eaeaedf6f5f6fbfbfb",
   "src:content/posts/images/rclone-duplicate-folders.png": "e8e8ebf4f3f4fbfafc",
   "src:content/posts/images/docker-btrfs-acl-mode000.png": "e8e9ecf4f3f4fbfafb",
-  "src:content/posts/images/ali-hk-traffic-quota.png": "e8e6e4eeedebf4f2e6"
+  "src:content/posts/images/ali-hk-traffic-quota.png": "e8e6e4eeedebf4f2e6",
+  "src:content/posts/images/earlyoom-kills-vm.png": "eae5dee4e3e7e8ecea"
 }
